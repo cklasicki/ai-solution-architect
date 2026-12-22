@@ -16,3 +16,7 @@ __pycache__/
 # macOS / IDE
 .DS_Store
 .idea/
+
+# working files
+responses_*.json
+lesson-2-prompt-engineering/task-2/results/

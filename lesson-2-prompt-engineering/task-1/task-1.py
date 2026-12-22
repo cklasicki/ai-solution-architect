@@ -17,6 +17,7 @@ PYTANIA = [
 @dataclass
 class Response:
     run_id: str
+    timestamp: str
     question: str
     answer: str
     input_tokens: int
@@ -75,8 +76,8 @@ def run(client, terms_prompt: Terms_Prompt, system_prompt: System_Prompt):
     
     results_dir = "./results"
     os.makedirs(results_dir, exist_ok=True)
-    responses_file_name = f"{results_dir}/responses_{run_id}.json"
-    open(responses_file_name, "w", encoding="utf-8").close()  # Tworzymy pusty plik JSON
+    responses_file_name = f"{results_dir}/responses_{run_id}.jsonl"
+    open(responses_file_name, "w", encoding="utf-8").close()
     
     default_model = "claude-haiku-5-5"
     
@@ -93,7 +94,7 @@ def run(client, terms_prompt: Terms_Prompt, system_prompt: System_Prompt):
         response_time = stop_time - start_time
         text = "".join(b.text for b in r.content if b.type == "text").strip()
         
-        response = Response(run_id, q, text, r.usage.input_tokens, r.usage.output_tokens, default_model, response_time, terms_prompt.regulamin_ver, system_prompt.system_ver)
+        response = Response(run_id, time.time(), q, text, r.usage.input_tokens, r.usage.output_tokens, default_model, response_time, terms_prompt.regulamin_ver, system_prompt.system_ver)
         write_response_to_file(response, f"{responses_file_name}")
         
         print(response)

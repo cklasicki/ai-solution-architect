@@ -23,15 +23,18 @@ class Response:
     output_tokens: int
     model: str
     response_time: float
-    
-    def __init__(self, run_id: str, question: str, answer: str, input_tokens: int, output_tokens: int, model: str, response_time: float):
-        self.run_id = run_id
-        self.question = question
-        self.answer = answer
-        self.input_tokens = input_tokens
-        self.output_tokens = output_tokens
-        self.model = model
-        self.response_time = response_time
+    regulamin_version: str = ""
+    system_version: str = ""
+
+@dataclass
+class Terms_Prompt:
+    regulamin_ver: str
+    regulamin_content: str
+
+@dataclass
+class System_Prompt:
+    system_ver: str
+    system_content: str
 
 def load_args(args) -> dict[str, str] | None:
     if len(args) == 0 or len(args) % 2 != 0:
@@ -62,16 +65,18 @@ def load_prompt(name: str, version: int) -> str | None:
     
 
 def write_response_to_file(response: Response, file_path: str):
-    json_response = json.dumps(response.__dict__, indent=2, ensure_ascii=False)
+    json_response = json.dumps(response.__dict__, ensure_ascii=False)
     with open(file_path, "a", encoding="utf-8") as file:
         file.write(json_response + "\n")
 
-def run(client, regulamin, system):
+def run(client, terms_prompt: Terms_Prompt, system_prompt: System_Prompt):
     
     run_id = time.strftime("%Y%m%d-%H%M%S")
     
-    responses_file_name = f"responses_{run_id}.json"
-    file = open(responses_file_name, "w", encoding="utf-8").close()  # Tworzymy pusty plik JSON
+    results_dir = "./results"
+    os.makedirs(results_dir, exist_ok=True)
+    responses_file_name = f"{results_dir}/responses_{run_id}.json"
+    open(responses_file_name, "w", encoding="utf-8").close()  # Tworzymy pusty plik JSON
     
     default_model = "claude-haiku-5-5"
     
@@ -80,16 +85,16 @@ def run(client, regulamin, system):
         r = client.messages.create(
             model=default_model,
             max_tokens=2000,
-            system=system,
+            system=system_prompt.system_content,
             messages=[{"role": "user",
-                    "content": f"<regulamin>\n{regulamin}\n</regulamin>\n\n<pytanie>{q}</pytanie>"}],
+                    "content": f"<regulamin>\n{terms_prompt.regulamin_content}\n</regulamin>\n\n<pytanie>{q}</pytanie>"}],
         )
         stop_time = time.perf_counter()
         response_time = stop_time - start_time
         text = "".join(b.text for b in r.content if b.type == "text").strip()
         
-        response = Response(run_id, q, text, r.usage.input_tokens, r.usage.output_tokens, default_model, response_time)
-        write_response_to_file(response, responses_file_name)
+        response = Response(run_id, q, text, r.usage.input_tokens, r.usage.output_tokens, default_model, response_time, terms_prompt.regulamin_ver, system_prompt.system_ver)
+        write_response_to_file(response, f"{responses_file_name}")
         
         print(response)
         
@@ -102,18 +107,26 @@ if __name__ == "__main__":
         print("Użycie: python task-1.py --regulamin <wersja> --system <wersja>")
         exit(1)
 
-    regulamin_content = None
-    system_content = None
+    regulamin, system = None, None
 
     for key, value in args.items():
         print(f"Wczytuję prompt: {key} w wersji: {value}")
         if key == "regulamin":
             regulamin_content = load_prompt(key, int(value))
+            regulamin_version = value
+            regulamin = Terms_Prompt(regulamin_ver=regulamin_version, regulamin_content=regulamin_content)
         elif key == "system":
             system_content = load_prompt(key, int(value))
+            system_version = value
+            system = System_Prompt(system_ver=system_version, system_content=system_content)
         else:
             print(f"Nieznany argument: {key}. Dozwolone: regulamin, system")
             exit(1)
+
+    if regulamin is None or system is None:
+        print("Nie udało się wczytać promptów. Sprawdź argumenty i wersje.")
+        exit(1)
+
 
     api_key = os.getenv("ANTHROPIC_API_KEY")
     
@@ -121,4 +134,4 @@ if __name__ == "__main__":
         raise ValueError("Nie znaleziono klucza API w zmiennej środowiskowej ANTHROPIC_API_KEY")
     client = anthropic.Client(api_key=api_key)
 
-    run(client, regulamin_content, system_content)
+    run(client, regulamin, system)

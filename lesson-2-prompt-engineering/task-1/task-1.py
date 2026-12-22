@@ -67,6 +67,7 @@ if __name__ == "__main__":
     args = load_args(sys.argv[1:])
     if (args is None):
         print("Nie podano argumentów w linii poleceń.")
+        print("Użycie: python task-1.py --regulamin <wersja> --system <wersja>")
         exit(1)
 
     regulamin_content = None
